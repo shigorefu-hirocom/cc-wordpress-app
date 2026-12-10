@@ -26,4 +26,4 @@ Last deploy trigger: 2026-06-25 retry after Apps Script API enable
 
 ## Deployment preflight
 
-`deploy-webapp.mjs` compares both the live Apps Script HEAD and the currently published version with `GAS_BASE_REVISION` before writing any source. GitHub Actions sets it to the preceding main revision (or the parent commit for manual dispatch). If remote edits differ or credentials are invalid, deployment stops before changes. Reconcile source differences before retrying; do not bypass the check. The existing deployment ID and Web App URL are preserved.
+`deploy-webapp.mjs` compares both the live Apps Script HEAD and the currently published version with the commit recorded in the published deployment description (`GitHub Actions <SHA>`) before writing any source. An explicit `GAS_BASE_REVISION` can be provided when the published commit has been verified independently. If remote edits differ or credentials are invalid, deployment stops before changes. Reconcile source differences before retrying; do not bypass the check. The existing deployment ID and Web App URL are preserved.

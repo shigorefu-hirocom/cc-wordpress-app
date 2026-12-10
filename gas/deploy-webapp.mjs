@@ -15,10 +15,6 @@ if (!deploymentId) {
   throw new Error("GAS_DEPLOYMENT_ID is required.");
 }
 
-if (!baseRevision || /^0+$/.test(baseRevision)) {
-  throw new Error("GAS_BASE_REVISION is required to verify the current Apps Script content before deployment.");
-}
-
 const claspCredentials = JSON.parse(fs.readFileSync(credentialsPath, "utf8"));
 const credentials = claspCredentials.tokens?.default || claspCredentials.token;
 
@@ -93,12 +89,18 @@ async function verifyCurrentContent_(scriptId, deploymentId, revision, headers) 
   const versionNumber = deployment.deploymentConfig.versionNumber;
   if (!versionNumber) throw new Error("Current Apps Script deployment has no immutable version.");
 
-  const names = execFileSync("git", ["ls-tree", "--name-only", `${revision}:gas`], { encoding: "utf8" })
+  revision = revision || /^GitHub Actions ([a-f0-9]{40})$/.exec(deployment.deploymentConfig.description || "")?.[1];
+  if (!revision || /^0+$/.test(revision)) {
+    throw new Error("Cannot identify the published source revision. Set GAS_BASE_REVISION to the verified published commit.");
+  }
+  const gitOptions = { cwd: path.resolve(import.meta.dirname, ".."), encoding: "utf8" };
+  const names = execFileSync("git", ["ls-tree", "--name-only", `${revision}:gas`], gitOptions)
     .trim().split("\n").filter((name) => name === "appsscript.json" || name.endsWith(".js"));
+  if (!names.includes("appsscript.json")) throw new Error("Expected GAS source is incomplete.");
   const expected = names.map((name) => ({
     name: name.replace(/\.(js|json)$/, ""),
     type: name.endsWith(".json") ? "JSON" : "SERVER_JS",
-    source: execFileSync("git", ["show", `${revision}:gas/${name}`], { encoding: "utf8" }),
+    source: execFileSync("git", ["show", `${revision}:gas/${name}`], gitOptions),
   }));
   const canonical = (files) => JSON.stringify(files.map(({ name, type, source }) => ({
     name, type, source: source.replace(/\r\n/g, "\n").trim(),

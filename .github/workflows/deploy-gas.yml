@@ -60,7 +60,6 @@ jobs:
         if: steps.gas-source.outputs.deploy == 'true'
         working-directory: gas
         env:
-          GAS_BASE_REVISION: ${{ github.event.before || 'HEAD^' }}
           GAS_SCRIPT_ID: 1CdriYl4LWNudAkRhQiPnLuROWdtJiBG6fUwBpojWx4bePfUQykC_VXWx
           GAS_DEPLOYMENT_ID: AKfycbw-z6zP0K774d9jFyxE5noYQcelOfNJxCGxe71C312EFEL-_49yl5yzfqt7KjKFdxxs6A
         run: node deploy-webapp.mjs
