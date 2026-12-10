@@ -1,8 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 
 const scriptId = process.env.GAS_SCRIPT_ID;
 const deploymentId = process.env.GAS_DEPLOYMENT_ID;
+const baseRevision = process.env.GAS_BASE_REVISION;
 const credentialsPath = path.join(process.env.HOME, ".clasprc.json");
 
 if (!scriptId) {
@@ -11,6 +13,10 @@ if (!scriptId) {
 
 if (!deploymentId) {
   throw new Error("GAS_DEPLOYMENT_ID is required.");
+}
+
+if (!baseRevision || /^0+$/.test(baseRevision)) {
+  throw new Error("GAS_BASE_REVISION is required to verify the current Apps Script content before deployment.");
 }
 
 const claspCredentials = JSON.parse(fs.readFileSync(credentialsPath, "utf8"));
@@ -27,6 +33,7 @@ const headers = {
 };
 
 const files = readAppsScriptFiles_(process.cwd());
+await verifyCurrentContent_(scriptId, deploymentId, baseRevision, headers);
 await updateProjectContent_(scriptId, files, headers);
 
 const version = await createVersion_(scriptId, headers);
@@ -74,6 +81,38 @@ function readAppsScriptFiles_(directory) {
     });
 
   return files;
+}
+
+async function verifyCurrentContent_(scriptId, deploymentId, revision, headers) {
+  const basePath = `https://script.googleapis.com/v1/projects/${scriptId}`;
+  const deploymentResponse = await fetch(`${basePath}/deployments/${deploymentId}`, { headers });
+  if (!deploymentResponse.ok) {
+    throw new Error(`Failed to read current Apps Script deployment: ${deploymentResponse.status}`);
+  }
+  const deployment = await deploymentResponse.json();
+  const versionNumber = deployment.deploymentConfig.versionNumber;
+  if (!versionNumber) throw new Error("Current Apps Script deployment has no immutable version.");
+
+  const names = execFileSync("git", ["ls-tree", "--name-only", `${revision}:gas`], { encoding: "utf8" })
+    .trim().split("\n").filter((name) => name === "appsscript.json" || name.endsWith(".js"));
+  const expected = names.map((name) => ({
+    name: name.replace(/\.(js|json)$/, ""),
+    type: name.endsWith(".json") ? "JSON" : "SERVER_JS",
+    source: execFileSync("git", ["show", `${revision}:gas/${name}`], { encoding: "utf8" }),
+  }));
+  const canonical = (files) => JSON.stringify(files.map(({ name, type, source }) => ({
+    name, type, source: source.replace(/\r\n/g, "\n").trim(),
+  })).sort((a, b) => a.name.localeCompare(b.name)));
+
+  for (const suffix of ["", `?versionNumber=${versionNumber}`]) {
+    const response = await fetch(`${basePath}/content${suffix}`, { headers });
+    if (!response.ok) throw new Error(`Failed to read current Apps Script source: ${response.status}`);
+    const current = await response.json();
+    if (canonical(current.files) !== canonical(expected)) {
+      throw new Error(`Apps Script ${suffix ? "published version" : "HEAD"} differs from ${revision}; deployment stopped to preserve remote edits.`);
+    }
+  }
+  console.log(`Verified Apps Script HEAD and deployed version ${versionNumber} against ${revision}.`);
 }
 
 async function updateProjectContent_(scriptId, files, headers) {

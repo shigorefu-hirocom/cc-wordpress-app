@@ -17,3 +17,13 @@ Mail mode:
 - Remove the property or set it to any value other than `true` to return to test mode.
 
 Last deploy trigger: 2026-06-25 retry after Apps Script API enable
+
+## Certificate receipt method
+
+- Certificate notification emails include `受取方法` for paper, PDF or both. Missing legacy values are shown as `未指定`.
+- Student acknowledgement instructions follow the selected method. PDF issuance and delivery remain a staff operation; this script does not generate certificate PDFs.
+- Run `node --test tests/*.test.mjs` from the repository root. Tests use fake Gmail and spreadsheet services and never send real messages.
+
+## Deployment preflight
+
+`deploy-webapp.mjs` compares both the live Apps Script HEAD and the currently published version with `GAS_BASE_REVISION` before writing any source. GitHub Actions sets it to the preceding main revision (or the parent commit for manual dispatch). If remote edits differ or credentials are invalid, deployment stops before changes. Reconcile source differences before retrying; do not bypass the check. The existing deployment ID and Web App URL are preserved.

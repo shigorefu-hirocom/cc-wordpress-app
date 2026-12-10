@@ -56,6 +56,9 @@ Google Apps Script 側では、受け取った payload を Google スプレッ�
 - shortcode: `[certificate-form]`
 - フロントエンド入力・確認 UI から GAS Web App へ `payload` を POST します。
 - GAS 側で `DB_証明書申請` シートへ保存し、学校、担任、就職センターへ証明書申請メールを送信します。
+- `受取方法`（紙／PDF／両方）を申請内容メールに表示し、学生への受付メールも選択に応じた案内にします。未指定の旧データは `未指定` と表示します。
+- PDF の選択は受取り希望の通知です。この GAS は証明書 PDF の作成・添付送信を行いません。
+- メール本文・送信先・保存内容の回帰確認は `node --test tests/*.test.mjs` で実行できます（外部送信なし）。
 
 ## GAS 側
 

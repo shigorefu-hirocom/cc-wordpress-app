@@ -262,12 +262,51 @@ function buildCertificateStudentMailBody_(rowData) {
     "",
     buildCertificateMailBody_(rowData),
     "",
-    `申込みから２日後（${getCertificateReceiveDateText_()}）、在学校の事務局にて受取りができます。`,
-    "受取りの際は、『学生証』を提示してください。",
-    "発行手数料は、後日、口座振替にてお支払いください。",
-    "※事務局受付時間：平日 8:30～17:00",
-    "※受取日は自動計算です。土日祝日にあたる場合は、翌営業日にお越しください。",
+    ...buildCertificateReceiveInstructions_(rowData),
   ].join("\n");
+}
+
+function getCertificateReceiveMethods_(rowData) {
+  const value = getCertificateValue_(rowData, "受取方法");
+  const values = Array.isArray(value) ? value : [value];
+
+  return [...new Set(values
+    .flatMap((method) => String(method || "").split(/\r?\n/))
+    .map((method) => method.trim())
+    .filter(Boolean))];
+}
+
+function buildCertificateReceiveInstructions_(rowData) {
+  const methods = getCertificateReceiveMethods_(rowData);
+  const paperSelected = methods.includes("紙（窓口受取）");
+  const pdfSelected = methods.includes("PDF（メール送付）");
+  const lines = [];
+
+  if (paperSelected) {
+    lines.push(
+      `申込みから２日後（${getCertificateReceiveDateText_()}）、在学校の事務局にて受取りができます。`,
+      "受取りの際は、『学生証』を提示してください。",
+    );
+  }
+
+  if (pdfSelected) {
+    lines.push("PDFは準備ができ次第、申請時のメールアドレスへ送付します。");
+  }
+
+  if (!paperSelected && !pdfSelected) {
+    lines.push("受取方法が未指定です。在学校の事務局へご確認ください。");
+  }
+
+  lines.push("発行手数料は、後日、口座振替にてお支払いください。");
+
+  if (paperSelected) {
+    lines.push(
+      "※事務局受付時間：平日 8:30～17:00",
+      "※受取日は自動計算です。土日祝日にあたる場合は、翌営業日にお越しください。",
+    );
+  }
+
+  return lines;
 }
 
 function getCertificateApplicationDateTime_(rowData) {
@@ -293,6 +332,7 @@ function buildCertificateMailBody_(rowData) {
       `卒業見込書 ${getCertificateQuantity_(rowData, "その他_卒業見込書_枚数")}枚`,
       `卒業証明書 ${getCertificateQuantity_(rowData, "その他_卒業証明書_枚数")}枚`,
       `使用目的、提出先など ${getCertificateValue_(rowData, "使用目的、提出先など")}`,
+      `受取方法 ${getCertificateReceiveMethods_(rowData).join(" / ") || "未指定"}`,
       "備考",
       getCertificateValue_(rowData, "備考"),
     );
@@ -308,6 +348,7 @@ function buildCertificateMailBody_(rowData) {
     `受験先企業名 ${getCertificateValue_(rowData, "受験先企業名")}`,
     `担任名 ${getCertificateValue_(rowData, "担任名")}`,
     `書類提出日 ${formatCertificateMonthDay_(getCertificateValue_(rowData, "書類提出日"))}`,
+    `受取方法 ${getCertificateReceiveMethods_(rowData).join(" / ") || "未指定"}`,
     "備考",
     getCertificateValue_(rowData, "備考"),
   );

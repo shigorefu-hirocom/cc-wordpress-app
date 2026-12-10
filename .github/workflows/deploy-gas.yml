@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "gas/**"
+      - "tests/**"
       - ".github/workflows/deploy-gas.yml"
   workflow_dispatch:
 
@@ -16,6 +17,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -32,6 +35,9 @@ jobs:
             exit 0
           fi
           echo "deploy=true" >> "$GITHUB_OUTPUT"
+
+      - name: Test certificate emails without external delivery
+        run: node --test tests/*.test.mjs
 
       - name: Validate Apps Script credentials
         if: steps.gas-source.outputs.deploy == 'true'
@@ -54,6 +60,7 @@ jobs:
         if: steps.gas-source.outputs.deploy == 'true'
         working-directory: gas
         env:
+          GAS_BASE_REVISION: ${{ github.event.before || 'HEAD^' }}
           GAS_SCRIPT_ID: 1CdriYl4LWNudAkRhQiPnLuROWdtJiBG6fUwBpojWx4bePfUQykC_VXWx
           GAS_DEPLOYMENT_ID: AKfycbw-z6zP0K774d9jFyxE5noYQcelOfNJxCGxe71C312EFEL-_49yl5yzfqt7KjKFdxxs6A
         run: node deploy-webapp.mjs
